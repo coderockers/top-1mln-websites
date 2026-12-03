@@ -1,38 +1,100 @@
 # Publishes a dated snapshot of the NetAPI Top 1 Million list as a GitHub Release
 # every day. Runs on GitHub's servers; nothing is stored in the git history.
 # Source of truth is always https://netapi.com/netapi_top1mln.csv
+#
+# GitHub starts scheduled runs late (often by many hours) and sometimes not at all
+# (no run on 2026-12-01), so the workflow runs four times a day. A snapshot is named
+# by the date the list was rebuilt (the Last-Modified of the file, rebuilt ~01:40 UTC).
+# A run whose snapshot exists already, with both files and the same list, stops after
+# the download; a release with a missing file, or a list rebuilt again the same day, is
+# replaced once the new file passed the checks. A scheduled run from 08:00 UTC on fails
+# when the list on netapi.com is not from today, so a missed rebuild is not a green run.
 
 name: Daily snapshot
 
 on:
   schedule:
-    - cron: "30 6 * * *"   # 06:30 UTC, after the list is rebuilt on netapi.com
+    - cron: "45 2 * * *"
+    - cron: "45 8 * * *"
+    - cron: "45 14 * * *"
+    - cron: "45 20 * * *"
   workflow_dispatch:        # allows a manual run from the Actions tab
 
 permissions:
   contents: write
 
+concurrency:
+  group: daily-snapshot
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash -eo pipefail {0}
+
 jobs:
   snapshot:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Download the list
+        id: dl
         run: |
           curl --fail --silent --show-error --location \
+            --dump-header headers.txt \
             https://netapi.com/netapi_top1mln.csv -o netapi_top1mln.csv
+          # --location appends the headers of every hop: take Last-Modified of the last response only
+          modified=$(awk '/^HTTP\//{lm=""} tolower($0) ~ /^last-modified:/{sub(/^[^:]*:[ \t]*/, ""); sub(/\r$/, ""); lm=$0} END{print lm}' headers.txt)
+          test -n "$modified" || { echo "no Last-Modified header in the final response"; exit 1; }
+          date=$(LC_ALL=C date -u -d "$modified" +%Y-%m-%d)
+          echo "list rebuilt: $modified -> snapshot $date"
+          echo "date=$date" >> "$GITHUB_OUTPUT"
+
+          sum=$(sha256sum netapi_top1mln.csv | cut -d' ' -f1)
+          gz="netapi_top1mln_$date.csv.gz"
+          sums="SHA256SUMS_$date.txt"
+          if assets=$(gh release view "$date" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2> view_err.txt); then
+            if printf '%s\n' "$assets" | grep -qxF "$gz" && printf '%s\n' "$assets" | grep -qxF "$sums"; then
+              gh release download "$date" --repo "$GITHUB_REPOSITORY" --pattern "$sums" --pattern "$gz" --dir published --clobber
+              # same list, and the published gzip is the one its checksum file names (an update in place
+              # that stopped between the two uploads must not pass as complete)
+              gzsum=$(sha256sum "published/$gz" | cut -d' ' -f1)
+              if grep -qxF "$sum  netapi_top1mln_$date.csv" "published/$sums" && grep -qxF "$gzsum  $gz" "published/$sums"; then
+                echo "snapshot $date exists already with the same list, nothing to do"
+                echo "skip=true" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              echo "the list of $date changed since its snapshot was published: the snapshot will be replaced"
+            else
+              echo "snapshot $date exists without both files: it will be replaced"
+            fi
+            echo "replace=true" >> "$GITHUB_OUTPUT"
+          elif grep -qi 'release not found' view_err.txt; then
+            echo "replace=false" >> "$GITHUB_OUTPUT"
+          else
+            cat view_err.txt
+            echo "could not read the releases"
+            exit 1
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
 
       - name: Validate the file
+        if: steps.dl.outputs.skip == 'false'
         run: |
           head -n 1 netapi_top1mln.csv | grep -qx 'NetAPI_Rank,Domain'
           rows=$(tail -n +2 netapi_top1mln.csv | grep -c .)
           echo "rows=$rows"
           test "$rows" -eq 1000000
-          tail -n +2 netapi_top1mln.csv | cut -d, -f2 | sort | uniq -d | head -n 1 | grep -q . && { echo "duplicate domains"; exit 1; } || true
+          tail -n +2 netapi_top1mln.csv | cut -d, -f2 > domains.txt
+          if grep -q '^$' domains.txt; then echo "empty domain"; exit 1; fi
+          LC_ALL=C sort domains.txt | LC_ALL=C uniq -d > dups.txt
+          if [ -s dups.txt ]; then echo "duplicate domains:"; head -n 5 dups.txt; exit 1; fi
 
       - name: Prepare release assets
         id: prep
+        if: steps.dl.outputs.skip == 'false'
         run: |
-          date=$(date -u +%Y-%m-%d)
+          date=${{ steps.dl.outputs.date }}
           echo "date=$date" >> "$GITHUB_OUTPUT"
           cp netapi_top1mln.csv "netapi_top1mln_$date.csv"
           gzip -9 -k "netapi_top1mln_$date.csv"
@@ -50,7 +112,18 @@ jobs:
             echo '```'
           } > notes.md
 
+      # an existing release is updated in place, never deleted first: a failed upload leaves the old files,
+      # and the tag keeps its commit (the GitLab mirror pushes tags without force)
+      - name: Update the existing snapshot
+        if: steps.dl.outputs.skip == 'false' && steps.dl.outputs.replace == 'true'
+        run: |
+          date=${{ steps.prep.outputs.date }}
+          gh release upload "$date" --repo "$GITHUB_REPOSITORY" --clobber "netapi_top1mln_$date.csv.gz"
+          gh release upload "$date" --repo "$GITHUB_REPOSITORY" --clobber "SHA256SUMS_$date.txt"
+          gh release edit "$date" --repo "$GITHUB_REPOSITORY" --title "Top 1M snapshot $date" --notes-file notes.md
+
       - name: Publish the release
+        if: steps.dl.outputs.skip == 'false' && steps.dl.outputs.replace == 'false'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.prep.outputs.date }}
@@ -59,3 +132,14 @@ jobs:
           files: |
             netapi_top1mln_${{ steps.prep.outputs.date }}.csv.gz
             SHA256SUMS_${{ steps.prep.outputs.date }}.txt
+          fail_on_unmatched_files: true
+
+      - name: Check that the list is from today
+        if: github.event_name == 'schedule'
+        run: |
+          hour=$(date -u +%H)
+          today=$(date -u +%Y-%m-%d)
+          if [ "${hour#0}" -ge 8 ] && [ "${{ steps.dl.outputs.date }}" != "$today" ]; then
+            echo "::error::the list on netapi.com is from ${{ steps.dl.outputs.date }}, not from $today: it was not rebuilt today"
+            exit 1
+          fi

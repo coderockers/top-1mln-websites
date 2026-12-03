@@ -7,8 +7,13 @@ name: Mirror to GitLab
 on:
   push:
     branches: [main]
+  # a snapshot release creates its tag with GITHUB_TOKEN, which does not trigger push events:
+  # mirror when a snapshot run ends, and once a day after the last snapshot slot as a fallback
+  workflow_run:
+    workflows: ["Daily snapshot"]
+    types: [completed]
   schedule:
-    - cron: "15 7 * * *"   # 07:15 UTC: the daily snapshot release (06:30) creates a tag with GITHUB_TOKEN, which does not trigger push events
+    - cron: "15 21 * * *"   # after the last snapshot slot (20:45)
   workflow_dispatch:
 
 permissions:

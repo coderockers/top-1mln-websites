@@ -106,7 +106,7 @@ No. Every entry is a registrable domain (`example.co.uk`, `google.com`); `www.`,
 Yes. CC BY 4.0 allows any use, including commercial and derived works, as long as NetAPI is credited with a link.
 
 **Is there a historical archive?**
-Yes. A GitHub Action publishes a dated snapshot of the list every day under [Releases](https://github.com/coderockers/top-1mln-websites/releases) (gzip-compressed CSV + SHA-256 checksums), so you can reference or download the exact list from a given day. The live file at `https://netapi.com/netapi_top1mln.csv` always remains the source of truth.
+Yes. A GitHub Action publishes a dated snapshot of the list every day under [Releases](https://github.com/coderockers/top-1mln-websites/releases) (gzip-compressed CSV + SHA-256 checksums), named by the day the list was rebuilt (about 01:40 UTC), so you can reference or download the exact list from a given day. The live file at `https://netapi.com/netapi_top1mln.csv` always remains the source of truth.
 
 **Where do I report a problem with the list?**
 Open an issue here or use [netapi.com/contact-us/](https://netapi.com/contact-us/).

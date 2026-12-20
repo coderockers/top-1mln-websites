@@ -53,7 +53,7 @@ Every rank appears exactly once; every domain appears exactly once.
 
 ## How the ranking is built
 
-The list combines open popularity inputs that capture both **authority / SEO-style** evidence (link graph) and **traffic-style** evidence (DNS query popularity and real-user Chrome experience data). Ranks from each source are merged with [reciprocal rank fusion](https://en.wikipedia.org/wiki/Reciprocal_rank_fusion) into a single ordered list, so no single noisy source dominates the final order. Hostnames are reduced to registrable domains using NetAPI's TLD map.
+The list combines open popularity inputs that capture both **authority / SEO-style** evidence (link graph) and **traffic-style** evidence (DNS query popularity and real-user Chrome experience data). Ranks from each source are merged with [reciprocal rank fusion](https://en.wikipedia.org/wiki/Reciprocal_rank_fusion) into a single ordered list, so no single noisy source dominates the final order. Hostnames are reduced to registrable domains using NetAPI's TLD map. Domains registered less than 30 days ago are left out, and the next domains move up so that the list always holds 1,000,000 rows.
 
 The result is a synthetic popularity approximation — not a panel of measured page views — designed for research, security checks, large-scale crawls and Alexa-style Top 1M workflows. The full description lives on the [official page](https://netapi.com/top-1-mln-websites/).
 
@@ -115,7 +115,8 @@ Open an issue here or use [netapi.com/contact-us/](https://netapi.com/contact-us
 
 Free datasets (CC BY 4.0):
 
-- [Compromised domains](https://netapi.com/compromised-urls/) and [compromised IP addresses](https://netapi.com/compromised-ips/) — daily threat-intelligence feeds, current and all-time lists
+- [Compromised IP addresses](https://netapi.com/compromised-ips/) and [compromised domains](https://netapi.com/compromised-urls/): the IP list of NetAPI's own sensors is rebuilt every hour (live list: the last 48 hours, full list: the last 30 days), the domain list every day
+- [Blocklists of adult websites](https://netapi.com/list-of-adult-websites/): strict and extended, for DNS blockers, routers, parental control and school or office networks, rebuilt every day
 - [TLD abuse report](https://netapi.com/research/tld-abuse/) and [registrar abuse report](https://netapi.com/research/registrar-abuse/) — which zones and registrars host the most compromised domains; hub at [netapi.com/research/](https://netapi.com/research/)
 
 Domain lists and datasets (subscription):
@@ -126,6 +127,8 @@ Domain lists and datasets (subscription):
 - [Domains by DNS provider](https://netapi.com/dns-providers/) — e.g. [domains on Cloudflare](https://netapi.com/dns-cloudflare/)
 - [Domains by registrar (WHOIS)](https://netapi.com/whois-providers/) — with registration and expiration dates
 - [Domain lookup](https://netapi.com/lookup-domain/) and [IP lookup](https://netapi.com/lookup-ip/)
+
+The Top 1M is also available as JSON at `https://netapi.com/api-json/`: `domain-rank` (rank of one domain), `top-1m` (a slice of the list) and `top-websites` (the most visited websites of a country, with their Top 1M rank). AI assistants get the same methods through the [NetAPI MCP server](https://github.com/coderockers/netapi-mcp).
 
 Documentation: [API reference](https://netapi.com/help/api/), [FAQ](https://netapi.com/help/faq/), [plans](https://netapi.com/plans/), companion repo [coderockers/netapi](https://github.com/coderockers/netapi).
 

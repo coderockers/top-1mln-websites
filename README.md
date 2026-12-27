@@ -136,6 +136,8 @@ Documentation: [API reference](https://netapi.com/help/api/), [FAQ](https://neta
 
 The **NetAPI Top 1 Million Websites** list is © NetAPI / CodeRockers LTD and published under the [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/) license. You may copy, redistribute, adapt and build upon it for any purpose, including commercially, provided you give appropriate credit to NetAPI with a link to `https://netapi.com/top-1-mln-websites/` and indicate if changes were made. See [LICENSE](LICENSE).
 
+The ranking is built with data from the [Majestic Million](https://majestic.com/reports/majestic-million) CSV by Majestic 12 ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)) and the [Chrome User Experience Report (CrUX)](https://developer.chrome.com/docs/crux/methodology) by Google ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), combined and changed by NetAPI. Neither endorses the list. Details: [Terms of Service, section 4.4](https://netapi.com/tos/#data-sources).
+
 The example code in this repository is released under the MIT License (see [LICENSE](LICENSE)).
 
 ## Mirror
